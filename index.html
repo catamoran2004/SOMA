@@ -93,6 +93,9 @@ body.ready .cue{opacity:1}
 #goto{position:fixed;right:clamp(14px,2vw,32px);bottom:clamp(14px,2vw,32px);z-index:30;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border:0;padding:12px 16px;font:500 14px "IBM Plex Mono",monospace;cursor:pointer;opacity:0;transform:translateY(20px);transition:.4s var(--ease)}
 #goto.on{opacity:1;transform:none}
 #goto b{color:var(--pink);font-weight:600}
+#goto .gi{width:22px;height:22px;fill:currentColor}
+#goto{padding:13px}
+#goto .gi rect:nth-child(odd){fill:var(--pink)}
 #goto:hover{background:var(--deep)}
 .ov{position:fixed;inset:0;z-index:60;background:#1a1a1aee;display:grid;place-items:center;padding:clamp(16px,4vw,60px);opacity:0;pointer-events:none;transition:opacity .35s}
 .ov.on{opacity:1;pointer-events:auto}
@@ -124,7 +127,7 @@ body.ready .cue{opacity:1}
 :focus-visible{outline:2px solid var(--red);outline-offset:3px}
 </style>
 <div id="bar"></div>
-<button id="goto" aria-haspopup="dialog"><b id="gNum">00</b><span>Ir a</span></button>
+<button id="goto" aria-haspopup="dialog" aria-label="Abrir el índice"><svg class="gi" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="3" width="3" height="3"/><rect x="7" y="3.5" width="12" height="2"/><rect x="1" y="8.5" width="3" height="3"/><rect x="7" y="9" width="12" height="2"/><rect x="1" y="14" width="3" height="3"/><rect x="7" y="14.5" width="12" height="2"/></svg><b id="gNum" hidden>00</b></button>
 <div class="ov" id="menu" role="dialog" aria-modal="true" aria-label="Ir a una sección"><button class="close">CERRAR ✕</button><div><h3>IR A</h3><ol id="menuList"></ol></div></div>
 <div class="ov" id="box" role="dialog" aria-modal="true" aria-label="Imagen ampliada"><button class="close">CERRAR ✕</button><figure><img id="boxImg" alt=""><figcaption id="boxCap"></figcaption></figure></div>
 
@@ -185,10 +188,18 @@ body.ready .hero img{opacity:1;scale:1}
 <!-- VIDEO -->
 <style>
 .video{aspect-ratio:16/9;background:#ede9df;overflow:hidden}
-.video video{display:block;width:100%;height:100%;object-fit:cover}
+.video video{display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.video{position:relative}
+.vfull{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:8px;padding:10px 14px;border:0;background:#1A1A1A;color:#FFFCF6;font:600 13px 'IBM Plex Mono',monospace;cursor:pointer;transition:background .2s}
+.vfull:hover{background:#3B54CA}
+.vfull svg{width:16px;height:16px}
+.video:fullscreen video,.video:-webkit-full-screen video,.video.big video{object-fit:contain;cursor:zoom-out}
+.video:fullscreen,.video:-webkit-full-screen{background:#000}
+.video.big{position:fixed;inset:0;z-index:9999;aspect-ratio:auto;background:#000}
+body.vbig{overflow:hidden}
 </style>
 <section class="wrap" id="video">
-  <div class="video rv"><video src="recorrido.mp4" poster="img/recorrido-poster.jpg" autoplay muted loop playsinline preload="auto" aria-label="Video del recorrido por Casa SOMA"></video></div>
+  <div class="video rv"><video src="recorrido.mp4" poster="img/recorrido-poster.jpg" autoplay muted loop playsinline preload="auto" aria-label="Video del recorrido por Casa SOMA"></video><button class="vfull" type="button" aria-label="Ver el video en pantalla completa"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg><span>Pantalla completa</span></button></div>
   <p class="cap rv">Recorrido por Casa SOMA.</p>
 </section>
 
@@ -479,7 +490,22 @@ addEventListener('resize',scrub);scrub();
 const vid=document.querySelector('.video video');
 if(vid){vid.muted=true;const tryPlay=()=>{const p=vid.play();p&&p.catch(()=>{})};
   new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?tryPlay():vid.pause()),{threshold:.1}).observe(vid);
-  ['click','touchstart','scroll'].forEach(ev=>addEventListener(ev,tryPlay,{once:true,passive:true}));}
+  ['click','touchstart','scroll'].forEach(ev=>addEventListener(ev,tryPlay,{once:true,passive:true}));
+  // pantalla completa
+  const box=vid.parentElement,fb=box.querySelector('.vfull'),lbl=fb.querySelector('span');
+  const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||box.classList.contains('big');
+  const sync=()=>{const on=isFs();lbl.textContent=on?'Salir':'Pantalla completa';fb.setAttribute('aria-label',on?'Salir de pantalla completa':'Ver el video en pantalla completa')};
+  const open=()=>{const r=box.requestFullscreen||box.webkitRequestFullscreen;
+    if(r){try{const p=r.call(box);p&&p.catch&&p.catch(()=>big(true))}catch(e){big(true)}
+      setTimeout(()=>{if(!isFs())big(true)},400)}
+    else if(vid.webkitEnterFullscreen){vid.webkitEnterFullscreen()}
+    else big(true);tryPlay()};
+  const big=on=>{box.classList.toggle('big',on);document.body.classList.toggle('vbig',on);sync()};
+  const close=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.webkitFullscreenElement)document.webkitExitFullscreen();big(false)};
+  const toggle=()=>isFs()?close():open();
+  fb.onclick=toggle;vid.addEventListener('click',toggle);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('big'))big(false)});
+  ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,sync));}
 
 // intro logo animation
 const intro=document.getElementById('intro'), big=document.getElementById('introLogo'), head=document.getElementById('headLogo');
